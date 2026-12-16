@@ -143,8 +143,8 @@ Use the same values for both playbooks.
   API connections, and automation rules. Their default names (`arcanna`,
   `Arcanna-Sentinel-Triage`, ...) would collide in a shared resource group.
 
-[deploy-connector]: https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fsiscale%2Farcanna-microsoft-sentinel%2Ffeature%2Ftriage-alert-fields-agentic-report%2FArcannaConnector%2Fazuredeploy.json
-[deploy-solution]: https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fsiscale%2Farcanna-microsoft-sentinel%2Ffeature%2Ftriage-alert-fields-agentic-report%2FArcannaSentinelSolution%2Fazuredeploy.json
+[deploy-connector]: https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fsiscale%2Farcanna-microsoft-sentinel%2Fmain%2FArcannaConnector%2Fazuredeploy.json
+[deploy-solution]: https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fsiscale%2Farcanna-microsoft-sentinel%2Fmain%2FArcannaSentinelSolution%2Fazuredeploy.json
 [portal-notice]: https://learn.microsoft.com/en-us/azure/sentinel/microsoft-sentinel-defender-portal
 [permissions-guide]: https://learn.microsoft.com/en-us/azure/sentinel/automation/run-playbooks
 [template-guide]: https://learn.microsoft.com/en-us/azure/sentinel/automation/use-playbook-templates
