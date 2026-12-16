@@ -33,7 +33,7 @@
     "email": "support@arcanna.ai",
     "_email": "[variables('email')]",
     "_solutionName": "Arcanna",
-    "_solutionVersion": "3.0.2",
+    "_solutionVersion": "3.0.3",
     "solutionId": "arcannaai.azure-sentinel-solution-arcanna",
     "_solutionId": "[variables('solutionId')]",
     "ArcannaConnector": "ArcannaConnector",
@@ -48,7 +48,7 @@
     "blanks": "[replace('b', 'b', '')]",
     "Arcanna-Sentinel-Triage": "Arcanna-Sentinel-Triage",
     "_Arcanna-Sentinel-Triage": "[variables('Arcanna-Sentinel-Triage')]",
-    "playbookVersion2": "1.1",
+    "playbookVersion2": "1.2",
     "playbookContentId2": "Arcanna-Sentinel-Triage",
     "_playbookContentId2": "[variables('playbookContentId2')]",
     "playbookId2": "[resourceId('Microsoft.Logic/workflows', variables('playbookContentId2'))]",
@@ -74,7 +74,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "ArcannaConnector Playbook with template version 3.0.2",
+        "description": "ArcannaConnector Playbook with template version 3.0.3",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('playbookVersion1')]",
@@ -1142,7 +1142,7 @@
               "version": "0.48.1.52935",
               "templateHash": "13193220721381565018"
             },
-            "lastUpdateTime": "2026-10-14T15:51:48.661Z",
+            "lastUpdateTime": "2026-12-16T15:56:00.557Z",
             "releaseNotes": {
               "version": "1.0",
               "title": "[variables('blanks')]",
@@ -1174,7 +1174,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "Arcanna-Sentinel-Triage Playbook with template version 3.0.2",
+        "description": "Arcanna-Sentinel-Triage Playbook with template version 3.0.3",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('playbookVersion2')]",
@@ -1202,7 +1202,7 @@
             "ArcannaPipelineId": {
               "type": "int",
               "metadata": {
-                "description": "Arcanna pipeline that new incidents are sent to by default. You can change this or make it dynamic in the Send Event step; the feedback playbook follows the pipeline recorded on each incident in the ArcannaPipeline:<id> tag."
+                "description": "Arcanna pipeline that new incidents are sent to by default. You can change it later in the Logic App ArcannaPipelineId parameter, or make it dynamic in the Send Event step; the feedback playbook follows the pipeline recorded on each incident in the ArcannaPipeline:<id> tag."
               }
             },
             "SentinelWorkspaceName": {
@@ -1221,11 +1221,15 @@
           "variables": {
             "ArcannaConnectionName": "[[format('arcanna-{0}', parameters('PlaybookName'))]",
             "MicrosoftSentinelConnectionName": "[[format('azuresentinel-{0}', parameters('PlaybookName'))]",
+            "AzureMonitorLogsConnectionName": "[[format('azuremonitorlogs-{0}', parameters('PlaybookName'))]",
             "sentinelManagedApiId": "[[subscriptionResourceId('Microsoft.Web/locations/managedApis', resourceGroup().location, 'azuresentinel')]",
+            "azureMonitorLogsManagedApiId": "[[subscriptionResourceId('Microsoft.Web/locations/managedApis', resourceGroup().location, 'azuremonitorlogs')]",
             "connection-1": "[[resourceId('Microsoft.Web/customApis', parameters('ArcannaCustomConnectorName'))]",
             "_connection-1": "[[variables('connection-1')]",
             "connection-2": "[[subscriptionResourceId('Microsoft.Web/locations/managedApis', variables('workspace-location-inline'), 'azuresentinel')]",
             "_connection-2": "[[variables('connection-2')]",
+            "connection-3": "[[subscriptionResourceId('Microsoft.Web/locations/managedApis', variables('workspace-location-inline'), 'azuremonitorlogs')]",
+            "_connection-3": "[[variables('connection-3')]",
             "workspace-location-inline": "[concat('[resourceGroup().locatio', 'n]')]",
             "workspace-name": "[parameters('workspace')]",
             "workspaceResourceId": "[[resourceId('microsoft.OperationalInsights/Workspaces', variables('workspace-name'))]"
@@ -1260,6 +1264,19 @@
               }
             },
             {
+              "type": "Microsoft.Web/connections",
+              "apiVersion": "2016-06-01",
+              "name": "[[variables('AzureMonitorLogsConnectionName')]",
+              "location": "[[parameters('location')]",
+              "properties": {
+                "displayName": "Azure Monitor Logs - Arcanna",
+                "parameterValueType": "Alternative",
+                "api": {
+                  "id": "[[variables('_connection-3')]"
+                }
+              }
+            },
+            {
               "type": "Microsoft.Logic/workflows",
               "apiVersion": "2019-05-01",
               "name": "[[parameters('PlaybookName')]",
@@ -1267,7 +1284,7 @@
               "tags": {
                 "LogicAppsCategory": "security",
                 "hidden-SentinelTemplateName": "[[parameters('PlaybookName')]",
-                "hidden-SentinelTemplateVersion": "1.1",
+                "hidden-SentinelTemplateVersion": "1.2",
                 "hidden-SentinelWorkspaceId": "[[variables('workspaceResourceId')]"
               },
               "identity": {
@@ -1295,6 +1312,350 @@
                     }
                   },
                   "actions": {
+                    "Init_EntityLists": {
+                      "type": "InitializeVariable",
+                      "inputs": {
+                        "variables": [
+                          {
+                            "name": "AlertRecords",
+                            "type": "array",
+                            "value": "[variables('TemplateEmptyArray')]"
+                          },
+                          {
+                            "name": "FieldKeys",
+                            "type": "array",
+                            "value": [
+                              "alert_id",
+                              "alert_name",
+                              "alert_severity",
+                              "alert_status",
+                              "product_name",
+                              "product_component",
+                              "alert_type",
+                              "provider_alert_id",
+                              "confidence_level",
+                              "start_time",
+                              "end_time",
+                              "description",
+                              "alert_link",
+                              "tactics",
+                              "techniques",
+                              "category",
+                              "detection_source",
+                              "analytic_rule_name",
+                              "event_grouping"
+                            ]
+                          },
+                          {
+                            "name": "FieldListFragments",
+                            "type": "array",
+                            "value": "[variables('TemplateEmptyArray')]"
+                          },
+                          {
+                            "name": "EntityListFragments",
+                            "type": "array",
+                            "value": "[variables('TemplateEmptyArray')]"
+                          }
+                        ]
+                      }
+                    },
+                    "For_each_alert": {
+                      "type": "Foreach",
+                      "foreach": "@coalesce(triggerBody()?['object']?['properties']?['Alerts'], json('[]'))",
+                      "actions": {
+                        "Compose_alert_metadata": {
+                          "type": "Compose",
+                          "inputs": {
+                            "alert_id": "@items('For_each_alert')?['properties']?['systemAlertId']",
+                            "alert_name": "@items('For_each_alert')?['properties']?['alertDisplayName']",
+                            "alert_severity": "@items('For_each_alert')?['properties']?['severity']",
+                            "alert_status": "@items('For_each_alert')?['properties']?['status']",
+                            "product_name": "@items('For_each_alert')?['properties']?['productName']",
+                            "product_component": "@items('For_each_alert')?['properties']?['productComponentName']",
+                            "alert_type": "@items('For_each_alert')?['properties']?['alertType']",
+                            "provider_alert_id": "@items('For_each_alert')?['properties']?['providerAlertId']",
+                            "confidence_level": "@items('For_each_alert')?['properties']?['confidenceLevel']",
+                            "start_time": "@items('For_each_alert')?['properties']?['startTimeUtc']",
+                            "end_time": "@items('For_each_alert')?['properties']?['endTimeUtc']",
+                            "description": "@items('For_each_alert')?['properties']?['description']",
+                            "alert_link": "@items('For_each_alert')?['properties']?['alertLink']",
+                            "tactics": "@coalesce(items('For_each_alert')?['properties']?['tactics'], json('[]'))",
+                            "techniques": "@json(coalesce(items('For_each_alert')?['properties']?['additionalData']?['MitreTechniques'], '[]'))",
+                            "category": "@items('For_each_alert')?['properties']?['additionalData']?['Category']",
+                            "detection_source": "@items('For_each_alert')?['properties']?['additionalData']?['DetectionSource']",
+                            "analytic_rule_name": "@items('For_each_alert')?['properties']?['additionalData']?['Analytic Rule Name']",
+                            "event_grouping": "@items('For_each_alert')?['properties']?['additionalData']?['Event Grouping']"
+                          }
+                        },
+                        "Has_encoded_event": {
+                          "type": "If",
+                          "expression": {
+                            "and": [
+                              {
+                                "contains": [
+                                  "@string(coalesce(items('For_each_alert')?['properties']?['additionalData']?['Query'], ''))",
+                                  "zlib_decompress_from_base64_string"
+                                ]
+                              }
+                            ]
+                          },
+                          "actions": {
+                            "Run_query_and_list_results": {
+                              "type": "ApiConnection",
+                              "inputs": {
+                                "host": {
+                                  "connection": {
+                                    "name": "@parameters('$connections')['azuremonitorlogs']['connectionId']"
+                                  }
+                                },
+                                "method": "post",
+                                "body": {
+                                  "query": "@{items('For_each_alert')?['properties']?['additionalData']?['Query']}\n| extend alert_fields = bag_keys(pack_all())",
+                                  "timerangetype": "3"
+                                },
+                                "path": "/queryDataV2",
+                                "queries": {
+                                  "subscriptions": "@parameters('WorkspaceSubscriptionId')",
+                                  "resourcegroups": "@parameters('WorkspaceResourceGroup')",
+                                  "resourcetype": "Log Analytics Workspace",
+                                  "resourcename": "@parameters('WorkspaceName')"
+                                }
+                              }
+                            },
+                            "Append_decoded_alert": {
+                              "type": "AppendToArrayVariable",
+                              "inputs": {
+                                "name": "AlertRecords",
+                                "value": "@union(outputs('Compose_alert_metadata'), removeProperty(coalesce(first(coalesce(body('Run_query_and_list_results')?['value'], json('[]'))), json('{\"alert_fields\":0}')), 'alert_fields'))"
+                              },
+                              "runAfter": {
+                                "Run_query_and_list_results": [
+                                  "Succeeded",
+                                  "Failed",
+                                  "TimedOut"
+                                ]
+                              }
+                            },
+                            "Compose_merged_field_keys": {
+                              "type": "Compose",
+                              "inputs": "@union(variables('FieldKeys'), json(string(coalesce(first(coalesce(body('Run_query_and_list_results')?['value'], json('[]')))?['alert_fields'], json('[]')))))",
+                              "runAfter": {
+                                "Append_decoded_alert": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Set_FieldKeys": {
+                              "type": "SetVariable",
+                              "inputs": {
+                                "name": "FieldKeys",
+                                "value": "@outputs('Compose_merged_field_keys')"
+                              },
+                              "runAfter": {
+                                "Compose_merged_field_keys": [
+                                  "Succeeded"
+                                ]
+                              }
+                            }
+                          },
+                          "else": {
+                            "actions": {
+                              "Append_alert_metadata_only": {
+                                "type": "AppendToArrayVariable",
+                                "inputs": {
+                                  "name": "AlertRecords",
+                                  "value": "@outputs('Compose_alert_metadata')"
+                                }
+                              }
+                            }
+                          },
+                          "runAfter": {
+                            "Compose_alert_metadata": [
+                              "Succeeded"
+                            ]
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Init_EntityLists": [
+                          "Succeeded"
+                        ]
+                      },
+                      "runtimeConfiguration": {
+                        "concurrency": {
+                          "repetitions": 1
+                        }
+                      }
+                    },
+                    "Is_single_alert": {
+                      "type": "If",
+                      "expression": {
+                        "and": [
+                          {
+                            "equals": [
+                              "@length(variables('AlertRecords'))",
+                              1
+                            ]
+                          }
+                        ]
+                      },
+                      "actions": {
+                        "Select_single_alert_fields": {
+                          "type": "Select",
+                          "inputs": {
+                            "from": "@variables('FieldKeys')",
+                            "select": "@concat(substring(string(createArray(item())), 1, sub(length(string(createArray(item()))), 2)), ':', string(createArray(first(variables('AlertRecords'))?[item()])))"
+                          }
+                        },
+                        "Set_FieldListFragments": {
+                          "type": "SetVariable",
+                          "inputs": {
+                            "name": "FieldListFragments",
+                            "value": "@body('Select_single_alert_fields')"
+                          },
+                          "runAfter": {
+                            "Select_single_alert_fields": [
+                              "Succeeded"
+                            ]
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {
+                          "For_each_field": {
+                            "type": "Foreach",
+                            "foreach": "@variables('FieldKeys')",
+                            "actions": {
+                              "Select_field_values": {
+                                "type": "Select",
+                                "inputs": {
+                                  "from": "@variables('AlertRecords')",
+                                  "select": "@item()?[items('For_each_field')]"
+                                }
+                              },
+                              "Append_field_list": {
+                                "type": "AppendToArrayVariable",
+                                "inputs": {
+                                  "name": "FieldListFragments",
+                                  "value": "@concat(substring(string(createArray(items('For_each_field'))), 1, sub(length(string(createArray(items('For_each_field')))), 2)), ':', string(body('Select_field_values')))"
+                                },
+                                "runAfter": {
+                                  "Select_field_values": [
+                                    "Succeeded"
+                                  ]
+                                }
+                              }
+                            },
+                            "runtimeConfiguration": {
+                              "concurrency": {
+                                "repetitions": 20
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "For_each_alert": [
+                          "Succeeded",
+                          "Failed"
+                        ]
+                      }
+                    },
+                    "Compose_field_lists": {
+                      "type": "Compose",
+                      "inputs": "@json(concat('{', join(variables('FieldListFragments'), ','), '}'))",
+                      "runAfter": {
+                        "Is_single_alert": [
+                          "Succeeded",
+                          "Failed"
+                        ]
+                      }
+                    },
+                    "Select_entities": {
+                      "type": "Select",
+                      "inputs": {
+                        "from": "@coalesce(triggerBody()?['object']?['properties']?['relatedEntities'], json('[]'))",
+                        "select": {
+                          "kind": "@item()?['kind']",
+                          "name": "@coalesce(item()?['properties']?['friendlyName'], item()?['name'])",
+                          "properties": "@item()?['properties']"
+                        }
+                      },
+                      "runAfter": {
+                        "Compose_field_lists": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Select_entity_kinds": {
+                      "type": "Select",
+                      "inputs": {
+                        "from": "@body('Select_entities')",
+                        "select": "@item()?['kind']"
+                      },
+                      "runAfter": {
+                        "Select_entities": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "For_each_entity_kind": {
+                      "type": "Foreach",
+                      "foreach": "@union(body('Select_entity_kinds'), body('Select_entity_kinds'))",
+                      "actions": {
+                        "Filter_entities_of_kind": {
+                          "type": "Query",
+                          "inputs": {
+                            "from": "@body('Select_entities')",
+                            "where": "@equals(item()?['kind'], items('For_each_entity_kind'))"
+                          }
+                        },
+                        "Select_entity_names": {
+                          "type": "Select",
+                          "inputs": {
+                            "from": "@body('Filter_entities_of_kind')",
+                            "select": "@item()?['name']"
+                          },
+                          "runAfter": {
+                            "Filter_entities_of_kind": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Append_entity_list": {
+                          "type": "AppendToArrayVariable",
+                          "inputs": {
+                            "name": "EntityListFragments",
+                            "value": "@concat(substring(string(createArray(items('For_each_entity_kind'))), 1, sub(length(string(createArray(items('For_each_entity_kind')))), 2)), ':', string(body('Select_entity_names')))"
+                          },
+                          "runAfter": {
+                            "Select_entity_names": [
+                              "Succeeded"
+                            ]
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Select_entity_kinds": [
+                          "Succeeded"
+                        ]
+                      },
+                      "runtimeConfiguration": {
+                        "concurrency": {
+                          "repetitions": 20
+                        }
+                      }
+                    },
+                    "Compose_entity_lists": {
+                      "type": "Compose",
+                      "inputs": "@json(concat('{', join(variables('EntityListFragments'), ','), '}'))",
+                      "runAfter": {
+                        "For_each_entity_kind": [
+                          "Succeeded",
+                          "Failed"
+                        ]
+                      }
+                    },
                     "Send_Event": {
                       "type": "ApiConnection",
                       "inputs": {
@@ -1307,11 +1668,20 @@
                         "body": {
                           "job_id": "@parameters('ArcannaPipelineId')",
                           "raw_body": {
-                            "alerts": "@triggerBody()?['object']?['properties']?['Alerts']",
-                            "incident": "@triggerBody()?['object']?['properties']"
+                            "incident_id": "@triggerBody()?['object']?['name']",
+                            "alert_count": "@length(variables('AlertRecords'))",
+                            "field_lists": "@outputs('Compose_field_lists')",
+                            "entities": "@body('Select_entities')",
+                            "entity_lists": "@outputs('Compose_entity_lists')",
+                            "incident": "@removeProperty(removeProperty(triggerBody()?['object']?['properties'], 'Alerts'), 'relatedEntities')"
                           }
                         },
                         "path": "/events/@{encodeURIComponent(string(triggerBody()?['object']?['name']))}"
+                      },
+                      "runAfter": {
+                        "Compose_entity_lists": [
+                          "Succeeded"
+                        ]
                       }
                     },
                     "Tag_Arcanna_Pipeline": {
@@ -1341,7 +1711,7 @@
                         ]
                       }
                     },
-                    "Initialize_Decision_Status": {
+                    "Init_AgenticStatus": {
                       "type": "InitializeVariable",
                       "inputs": {
                         "variables": [
@@ -1349,6 +1719,11 @@
                             "name": "DecisionStatus",
                             "type": "string",
                             "value": "pending_inference"
+                          },
+                          {
+                            "name": "AgenticStatus",
+                            "type": "string",
+                            "value": "running"
                           }
                         ]
                       },
@@ -1406,7 +1781,7 @@
                         }
                       },
                       "runAfter": {
-                        "Initialize_Decision_Status": [
+                        "Init_AgenticStatus": [
                           "Succeeded"
                         ]
                       }
@@ -1436,7 +1811,6 @@
                       },
                       "cases": {
                         "Status_OK": {
-                          "case": "OK",
                           "actions": {
                             "Get_Full_Event": {
                               "type": "ApiConnection",
@@ -1510,7 +1884,6 @@
                               },
                               "cases": {
                                 "Drop": {
-                                  "case": "Drop",
                                   "actions": {
                                     "Update_incident_Drop": {
                                       "type": "ApiConnection",
@@ -1542,10 +1915,10 @@
                                         "path": "/Incidents"
                                       }
                                     }
-                                  }
+                                  },
+                                  "case": "Drop"
                                 },
                                 "Escalate": {
-                                  "case": "Escalate",
                                   "actions": {
                                     "Update_incident_Escalate": {
                                       "type": "ApiConnection",
@@ -1577,7 +1950,8 @@
                                         "path": "/Incidents"
                                       }
                                     }
-                                  }
+                                  },
+                                  "case": "Escalate"
                                 }
                               },
                               "runAfter": {
@@ -1585,11 +1959,162 @@
                                   "Succeeded"
                                 ]
                               }
+                            },
+                            "Agentic_Workflow_Report": {
+                              "type": "If",
+                              "expression": {
+                                "or": [
+                                  {
+                                    "not": {
+                                      "equals": [
+                                        "@empty(coalesce(body('Get_Full_Event')?['arcanna_event']?['arcanna']?['agentic_workflows'], json('[]')))",
+                                        true
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "not": {
+                                      "equals": [
+                                        "@empty(coalesce(body('Get_Full_Event')?['arcanna_event']?['arcanna']?['agentic_workflow_status'], ''))",
+                                        true
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "actions": {
+                                "Poll_for_Agentic_Workflow": {
+                                  "type": "Until",
+                                  "expression": "@not(contains(createArray('running','pending','queued','started','in_progress'), toLower(variables('AgenticStatus'))))",
+                                  "limit": {
+                                    "count": 20,
+                                    "timeout": "PT12M"
+                                  },
+                                  "actions": {
+                                    "Delay_30_seconds": {
+                                      "type": "Wait",
+                                      "inputs": {
+                                        "interval": {
+                                          "count": 30,
+                                          "unit": "Second"
+                                        }
+                                      }
+                                    },
+                                    "Get_Full_Event_Agentic": {
+                                      "type": "ApiConnection",
+                                      "inputs": {
+                                        "host": {
+                                          "connection": {
+                                            "name": "@parameters('$connections')['arcanna']['connectionId']"
+                                          }
+                                        },
+                                        "method": "get",
+                                        "path": "/events/@{encodeURIComponent(string(body('Send_Event')?['job_id']))}/@{encodeURIComponent(string(body('Send_Event')?['event_id']))}/export"
+                                      },
+                                      "runAfter": {
+                                        "Delay_30_seconds": [
+                                          "Succeeded"
+                                        ]
+                                      }
+                                    },
+                                    "Set_Agentic_Status": {
+                                      "type": "SetVariable",
+                                      "inputs": {
+                                        "name": "AgenticStatus",
+                                        "value": "@{coalesce(body('Get_Full_Event_Agentic')?['arcanna_event']?['arcanna']?['agentic_workflow_status'], 'running')}"
+                                      },
+                                      "runAfter": {
+                                        "Get_Full_Event_Agentic": [
+                                          "Succeeded"
+                                        ]
+                                      }
+                                    }
+                                  }
+                                },
+                                "Compose_agentic_output": {
+                                  "type": "Compose",
+                                  "inputs": {
+                                    "agent": "@xpath(xml(json(concat('{\"r\":', string(coalesce(body('Get_Full_Event_Agentic')?['arcanna_event']?['arcanna_agentic_structured_outputs'], json('{}'))), '}'))), 'name(/r/*[1])')",
+                                    "output": "@xpath(xml(json(concat('{\"r\":', string(coalesce(body('Get_Full_Event_Agentic')?['arcanna_event']?['arcanna_agentic_structured_outputs'], json('{}'))), '}'))), 'string(/r/*[1])')"
+                                  },
+                                  "runAfter": {
+                                    "Poll_for_Agentic_Workflow": [
+                                      "Succeeded",
+                                      "Failed",
+                                      "TimedOut"
+                                    ]
+                                  }
+                                },
+                                "Has_agentic_output": {
+                                  "type": "If",
+                                  "expression": {
+                                    "and": [
+                                      {
+                                        "not": {
+                                          "equals": [
+                                            "@empty(outputs('Compose_agentic_output')?['output'])",
+                                            true
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "actions": {
+                                    "Add_Agentic_Report_Comment": {
+                                      "type": "ApiConnection",
+                                      "inputs": {
+                                        "host": {
+                                          "connection": {
+                                            "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                                          }
+                                        },
+                                        "method": "post",
+                                        "body": {
+                                          "incidentArmId": "@triggerBody()?['object']?['id']",
+                                          "message": "@{concat('<p><b>Arcanna Agentic Report - ', outputs('Compose_agentic_output')?['agent'], '</b></p>', substring(outputs('Compose_agentic_output')?['output'], 0, min(length(outputs('Compose_agentic_output')?['output']), 29500)))}"
+                                        },
+                                        "path": "/Incidents/Comment"
+                                      }
+                                    }
+                                  },
+                                  "else": {
+                                    "actions": {
+                                      "Add_No_Agentic_Report_Comment": {
+                                        "type": "ApiConnection",
+                                        "inputs": {
+                                          "host": {
+                                            "connection": {
+                                              "name": "@parameters('$connections')['azuresentinel']['connectionId']"
+                                            }
+                                          },
+                                          "method": "post",
+                                          "body": {
+                                            "incidentArmId": "@triggerBody()?['object']?['id']",
+                                            "message": "<p><b>Arcanna Agentic Report</b></p><p>No agentic report was produced for this event. Agentic workflow status: @{variables('AgenticStatus')}. If the status is still running, the workflow did not finish within the playbook's 10-minute wait; check the event in Arcanna.</p>"
+                                          },
+                                          "path": "/Incidents/Comment"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "runAfter": {
+                                    "Compose_agentic_output": [
+                                      "Succeeded"
+                                    ]
+                                  }
+                                }
+                              },
+                              "runAfter": {
+                                "Branch_on_Decision": [
+                                  "Succeeded",
+                                  "Failed"
+                                ]
+                              }
                             }
-                          }
+                          },
+                          "case": "OK"
                         },
                         "Status_ERROR": {
-                          "case": "ERROR",
                           "actions": {
                             "Add_Arcanna_Error_Comment": {
                               "type": "ApiConnection",
@@ -1607,7 +2132,8 @@
                                 "path": "/Incidents/Comment"
                               }
                             }
-                          }
+                          },
+                          "case": "ERROR"
                         }
                       },
                       "runAfter": {
@@ -1618,12 +2144,24 @@
                     }
                   },
                   "parameters": {
+                    "ArcannaPipelineId": {
+                      "defaultValue": 0,
+                      "type": "Int"
+                    },
                     "$connections": {
                       "type": "Object"
                     },
-                    "ArcannaPipelineId": {
-                      "type": "Int",
-                      "defaultValue": 0
+                    "WorkspaceSubscriptionId": {
+                      "type": "String",
+                      "defaultValue": "[variables('blanks')]"
+                    },
+                    "WorkspaceResourceGroup": {
+                      "type": "String",
+                      "defaultValue": "[variables('blanks')]"
+                    },
+                    "WorkspaceName": {
+                      "type": "String",
+                      "defaultValue": "[variables('blanks')]"
                     }
                   }
                 },
@@ -1631,12 +2169,31 @@
                   "ArcannaPipelineId": {
                     "value": "[[parameters('ArcannaPipelineId')]"
                   },
+                  "WorkspaceSubscriptionId": {
+                    "value": "[[subscription().subscriptionId]"
+                  },
+                  "WorkspaceResourceGroup": {
+                    "value": "[[resourceGroup().name]"
+                  },
+                  "WorkspaceName": {
+                    "value": "[[parameters('SentinelWorkspaceName')]"
+                  },
                   "$connections": {
                     "value": {
                       "azuresentinel": {
                         "id": "[[variables('sentinelManagedApiId')]",
                         "connectionId": "[[resourceId('Microsoft.Web/connections', variables('MicrosoftSentinelConnectionName'))]",
                         "connectionName": "[[variables('MicrosoftSentinelConnectionName')]",
+                        "connectionProperties": {
+                          "authentication": {
+                            "type": "ManagedServiceIdentity"
+                          }
+                        }
+                      },
+                      "azuremonitorlogs": {
+                        "id": "[[variables('azureMonitorLogsManagedApiId')]",
+                        "connectionId": "[[resourceId('Microsoft.Web/connections', variables('AzureMonitorLogsConnectionName'))]",
+                        "connectionName": "[[variables('AzureMonitorLogsConnectionName')]",
                         "connectionProperties": {
                           "authentication": {
                             "type": "ManagedServiceIdentity"
@@ -1654,6 +2211,7 @@
               },
               "dependsOn": [
                 "[[resourceId('Microsoft.Web/connections', variables('ArcannaConnectionName'))]",
+                "[[resourceId('Microsoft.Web/connections', variables('AzureMonitorLogsConnectionName'))]",
                 "[[resourceId('Microsoft.Web/connections', variables('MicrosoftSentinelConnectionName'))]"
               ]
             },
@@ -1814,10 +2372,10 @@
             "_generator": {
               "name": "bicep",
               "version": "0.48.1.52935",
-              "templateHash": "13372646130968018200"
+              "templateHash": "15104252049788201698"
             },
             "title": "Arcanna - Triage Microsoft Sentinel incidents",
-            "description": "Submits newly created Microsoft Sentinel incidents to Arcanna, polls for the Arcanna decision, and writes the result back to the incident.",
+            "description": "Submits newly created Microsoft Sentinel incidents to Arcanna with per-field alert lists and grouped entities, polls for the Arcanna decision, writes the result back to the incident and, when an Arcanna agentic workflow runs, adds its report as an incident comment.",
             "prerequisites": [
               "Deploy the Arcanna Custom Azure Logic Apps Connector first: https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fsiscale%2Farcanna-microsoft-sentinel%2Fmain%2FArcannaConnector%2Fazuredeploy.json",
               "Have an Arcanna API key assigned to an Arcanna integration.",
@@ -1828,7 +2386,7 @@
               "Grant Microsoft Sentinel permission to run playbooks in this playbook resource group from Playbook permissions.",
               "Verify the Arcanna - Triage new incidents automation rule is enabled."
             ],
-            "lastUpdateTime": "2026-10-14T00:00:00Z",
+            "lastUpdateTime": "2026-12-16T00:00:00Z",
             "entities": [
               "Incident"
             ],
@@ -1837,6 +2395,15 @@
               "Response"
             ],
             "releaseNotes": [
+              {
+                "version": "1.2",
+                "title": "Alert field lists, entity lists and agentic report",
+                "notes": [
+                  "Changes the Arcanna event payload: raw_body now contains incident_id, alert_count, field_lists (one list per alert field across all alerts), entities, entity_lists (entity names grouped by kind) and incident (incident properties without Alerts and relatedEntities). Arcanna pipelines built on the 1.1 payload (raw_body.alerts) need updating.",
+                  "For alerts whose query decodes a compressed event (zlib_decompress_from_base64_string), re-runs the query through Azure Monitor Logs and adds the decoded fields to the field lists. Adds an azuremonitorlogs API connection using the playbook managed identity.",
+                  "When the Arcanna event has an agentic workflow, waits for it (up to about 10 minutes) and adds the agentic report to the incident as a comment."
+                ]
+              },
               {
                 "version": "1.1",
                 "title": "Incident GUID event IDs and pipeline tag",
@@ -1881,7 +2448,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "Arcanna-Sentinel-Feedback Playbook with template version 3.0.2",
+        "description": "Arcanna-Sentinel-Feedback Playbook with template version 3.0.3",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('playbookVersion3')]",
@@ -2351,7 +2918,7 @@
       "apiVersion": "2023-04-01-preview",
       "location": "[parameters('workspace-location')]",
       "properties": {
-        "version": "3.0.2",
+        "version": "3.0.3",
         "kind": "Solution",
         "contentSchemaVersion": "3.0.0",
         "displayName": "Arcanna",
