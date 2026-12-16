@@ -24,7 +24,8 @@ write Arcanna's decision back to the incident and return analyst feedback to Arc
 ## Preparation
 
 - Confirm Azure can reach your running Arcanna instance.
-- Identify the Azure subscription and target resource group.
+- Identify the Azure subscription and the resource group that contains the Sentinel
+  workspace. Deploy the connector, the solution, and the playbooks to that resource group.
 - Have the name and region of an existing Log Analytics workspace with Sentinel enabled.
 
 ### Prepare Arcanna
@@ -49,6 +50,8 @@ to the Arcanna API.
   (the standard HTTPS port is `443`).
   - With protocol `http` and host `10.20.30.40`, the connector builds
     `http://10.20.30.40/api/v1`.
+- **Resource group** — The resource group that contains your Sentinel workspace.
+  The playbooks look up the connector there.
 - **Custom connector name** — `arcanna` is recommended.
 
 ### Arcanna Microsoft Sentinel solution
@@ -56,6 +59,7 @@ to the Arcanna API.
 Use the second **Deploy to Azure** button to install the playbook templates
 in your workspace.
 
+- **Resource group** — The resource group that contains the workspace.
 - **Workspace** — Enter the exact Log Analytics workspace name, for example `arcanna-sentinel`.
 - **Workspace location** — Enter that workspace's Azure region, for example `eastus`.
 - **Location** — Keep the default unless your Azure environment requires another value.
@@ -68,7 +72,7 @@ in your workspace.
    - **Azure portal** — Open **Microsoft Sentinel**, select the workspace, then
      **Settings → Settings tab → Playbook permissions**.
 2. Select **Configure permissions**.
-3. Select the resource group where the Arcanna playbooks will be deployed, then
+3. Select the resource group that contains the workspace (the Arcanna playbooks are deployed there), then
    select **Apply**. [Microsoft's permissions guide][permissions-guide]
 
 ### Create the playbooks
@@ -83,10 +87,11 @@ Use the same values for both playbooks.
 
 | Setting | Value |
 | --- | --- |
+| Resource group | The resource group that contains the workspace and the custom connector. |
 | Custom connector name | The name you deployed in step 2. |
 | Arcanna API key | The key assigned to the Azure Sentinel integration in Arcanna. |
 | Sentinel workspace name | The exact Log Analytics workspace name. |
-| Location | The Azure region for the Logic Apps and their API connections. |
+| Location | The resource group's region, for example `eastus`. It must match the region of the resource group and the custom connector; a different region breaks the playbooks' connections. |
 
 1. Select `Arcanna - Triage Microsoft Sentinel incidents` and choose **Create playbook**.
    - Set **Arcanna Pipeline ID** to your saved **Pipeline ID / Job ID**.
@@ -103,7 +108,7 @@ Use the same values for both playbooks.
 - [ ] **Azure** — The custom connector and both Logic Apps exist.
       The generated API connections are healthy (triage has three: Arcanna,
       Microsoft Sentinel and Azure Monitor Logs; feedback has two).
-- [ ] **Sentinel permissions** — Sentinel can run playbooks in the target resource group.
+- [ ] **Sentinel permissions** — Sentinel can run playbooks in the workspace's resource group.
 - [ ] **Sentinel automation** — Under **Automation → Automation rules**, both rules
       are enabled: `Arcanna - Triage new incidents` runs the triage playbook and
       `Arcanna - Send feedback on closed incidents` runs the feedback playbook.
@@ -118,11 +123,13 @@ Use the same values for both playbooks.
      `entity_lists` (entity names grouped by kind) and `incident`.
 3. After inference completes, open the test incident and check for Arcanna's decision
    and result details.
-   - If the pipeline runs an agentic workflow, triage waits for it (up to about
-     10 minutes) and adds an **Arcanna Agentic Report** comment.
    - **Defender portal** — **Incidents & alerts → Incidents**.
    - **Azure portal** — **Microsoft Sentinel → your workspace → Incidents**.
-4. Close or classify the test incident and check that feedback reaches the same pipeline.
+   - If the pipeline runs an agentic workflow, triage waits for it (up to about
+     10 minutes) and adds an **Arcanna Agentic Report** comment.
+4. Classify the test incident and set its status to **Closed**, then check that feedback
+   reaches the same pipeline. Feedback runs only when the status changes to Closed;
+   classifying alone does not trigger it.
    - Triage adds the `ArcannaPipeline:<id>` tag. `Arcanna-Sentinel-Feedback`
      reads that tag and sends feedback to the selected pipeline through the custom connector.
    - Feedback labels must match the pipeline's configured classes, for example
@@ -139,9 +146,10 @@ Use the same values for both playbooks.
 ### Add another Sentinel workspace
 
 - Repeat the deployment for each workspace.
-- Use a separate resource group for each workspace's connector, Logic Apps,
-  API connections, and automation rules. Their default names (`arcanna`,
-  `Arcanna-Sentinel-Triage`, ...) would collide in a shared resource group.
+- Each workspace's connector, Logic Apps, API connections, and automation rules
+  live in that workspace's resource group, so give each workspace its own resource
+  group. Their default names (`arcanna`, `Arcanna-Sentinel-Triage`, ...) would
+  collide in a shared one.
 
 [deploy-connector]: https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fsiscale%2Farcanna-microsoft-sentinel%2Fmain%2FArcannaConnector%2Fazuredeploy.json
 [deploy-solution]: https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fsiscale%2Farcanna-microsoft-sentinel%2Fmain%2FArcannaSentinelSolution%2Fazuredeploy.json
