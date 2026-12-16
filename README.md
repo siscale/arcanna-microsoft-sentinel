@@ -101,18 +101,25 @@ Use the same values for both playbooks.
 - [ ] **Arcanna** — The pipeline uses the Azure Sentinel integration as an input.
       The integration and playbooks use the same API key.
 - [ ] **Azure** — The custom connector and both Logic Apps exist.
-      The generated API connections are healthy.
+      The generated API connections are healthy (triage has three: Arcanna,
+      Microsoft Sentinel and Azure Monitor Logs; feedback has two).
 - [ ] **Sentinel permissions** — Sentinel can run playbooks in the target resource group.
-- [ ] **Sentinel automation** — Under **Automation → Automation rules**, the rule
-      is enabled and its **Run playbook** action points to the triage playbook.
+- [ ] **Sentinel automation** — Under **Automation → Automation rules**, both rules
+      are enabled: `Arcanna - Triage new incidents` runs the triage playbook and
+      `Arcanna - Send feedback on closed incidents` runs the feedback playbook.
 
 ### Test an incident
 
 1. Create a Sentinel test incident that matches the triage automation rule.
 2. In Arcanna, confirm the incident and its related alerts reach the expected pipeline.
    - Arcanna event IDs are based on Sentinel incident GUIDs.
+   - The event's `raw_body` contains `incident_id`, `alert_count`, `field_lists`
+     (one list per alert field across the incident's alerts), `entities`,
+     `entity_lists` (entity names grouped by kind) and `incident`.
 3. After inference completes, open the test incident and check for Arcanna's decision
    and result details.
+   - If the pipeline runs an agentic workflow, triage waits for it (up to about
+     10 minutes) and adds an **Arcanna Agentic Report** comment.
    - **Defender portal** — **Incidents & alerts → Incidents**.
    - **Azure portal** — **Microsoft Sentinel → your workspace → Incidents**.
 4. Close or classify the test incident and check that feedback reaches the same pipeline.
@@ -123,16 +130,18 @@ Use the same values for both playbooks.
 
 ### Change pipeline routing
 
-- To change the default destination, edit the Pipeline ID in the triage Logic App's
-  **Send Event** action.
-- To route incidents to different pipelines, choose the ID by incident source,
-  severity, alert product, tenant, customer, or another incident field.
+- To change the default destination, change the triage Logic App's
+  `ArcannaPipelineId` parameter (Logic App → **Parameters**).
+- To route incidents to different pipelines, edit the **Send Event** action and
+  choose the ID by incident source, severity, alert product, tenant, customer,
+  or another incident field.
 
 ### Add another Sentinel workspace
 
 - Repeat the deployment for each workspace.
-- A separate resource group per workspace is recommended for its connector,
-  Logic Apps, API connections, and automation rules.
+- Use a separate resource group for each workspace's connector, Logic Apps,
+  API connections, and automation rules. Their default names (`arcanna`,
+  `Arcanna-Sentinel-Triage`, ...) would collide in a shared resource group.
 
 [deploy-connector]: https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fsiscale%2Farcanna-microsoft-sentinel%2Fmain%2FArcannaConnector%2Fazuredeploy.json
 [deploy-solution]: https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fsiscale%2Farcanna-microsoft-sentinel%2Fmain%2FArcannaSentinelSolution%2Fazuredeploy.json
