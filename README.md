@@ -106,8 +106,8 @@ Use the same values for both playbooks.
 - [ ] **Arcanna** — The pipeline uses the Azure Sentinel integration as an input.
       The integration and playbooks use the same API key.
 - [ ] **Azure** — The custom connector and both Logic Apps exist.
-      The generated API connections are healthy (triage has three: Arcanna,
-      Microsoft Sentinel and Azure Monitor Logs; feedback has two).
+      The generated API connections are healthy (each playbook has two:
+      Arcanna and Microsoft Sentinel).
 - [ ] **Sentinel permissions** — Sentinel can run playbooks in the workspace's resource group.
 - [ ] **Sentinel automation** — Under **Automation → Automation rules**, both rules
       are enabled: `Arcanna - Triage new incidents` runs the triage playbook and

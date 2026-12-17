@@ -33,7 +33,7 @@
     "email": "support@arcanna.ai",
     "_email": "[variables('email')]",
     "_solutionName": "Arcanna",
-    "_solutionVersion": "3.0.3",
+    "_solutionVersion": "3.0.4",
     "solutionId": "arcannaai.azure-sentinel-solution-arcanna",
     "_solutionId": "[variables('solutionId')]",
     "ArcannaConnector": "ArcannaConnector",
@@ -48,7 +48,7 @@
     "blanks": "[replace('b', 'b', '')]",
     "Arcanna-Sentinel-Triage": "Arcanna-Sentinel-Triage",
     "_Arcanna-Sentinel-Triage": "[variables('Arcanna-Sentinel-Triage')]",
-    "playbookVersion2": "1.2",
+    "playbookVersion2": "1.3",
     "playbookContentId2": "Arcanna-Sentinel-Triage",
     "_playbookContentId2": "[variables('playbookContentId2')]",
     "playbookId2": "[resourceId('Microsoft.Logic/workflows', variables('playbookContentId2'))]",
@@ -74,7 +74,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "ArcannaConnector Playbook with template version 3.0.3",
+        "description": "ArcannaConnector Playbook with template version 3.0.4",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('playbookVersion1')]",
@@ -1174,7 +1174,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "Arcanna-Sentinel-Triage Playbook with template version 3.0.3",
+        "description": "Arcanna-Sentinel-Triage Playbook with template version 3.0.4",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('playbookVersion2')]",
@@ -1221,15 +1221,11 @@
           "variables": {
             "ArcannaConnectionName": "[[format('arcanna-{0}', parameters('PlaybookName'))]",
             "MicrosoftSentinelConnectionName": "[[format('azuresentinel-{0}', parameters('PlaybookName'))]",
-            "AzureMonitorLogsConnectionName": "[[format('azuremonitorlogs-{0}', parameters('PlaybookName'))]",
             "sentinelManagedApiId": "[[subscriptionResourceId('Microsoft.Web/locations/managedApis', resourceGroup().location, 'azuresentinel')]",
-            "azureMonitorLogsManagedApiId": "[[subscriptionResourceId('Microsoft.Web/locations/managedApis', resourceGroup().location, 'azuremonitorlogs')]",
             "connection-1": "[[resourceId('Microsoft.Web/customApis', parameters('ArcannaCustomConnectorName'))]",
             "_connection-1": "[[variables('connection-1')]",
             "connection-2": "[[subscriptionResourceId('Microsoft.Web/locations/managedApis', variables('workspace-location-inline'), 'azuresentinel')]",
             "_connection-2": "[[variables('connection-2')]",
-            "connection-3": "[[subscriptionResourceId('Microsoft.Web/locations/managedApis', variables('workspace-location-inline'), 'azuremonitorlogs')]",
-            "_connection-3": "[[variables('connection-3')]",
             "workspace-location-inline": "[concat('[resourceGroup().locatio', 'n]')]",
             "workspace-name": "[parameters('workspace')]",
             "workspaceResourceId": "[[resourceId('microsoft.OperationalInsights/Workspaces', variables('workspace-name'))]"
@@ -1264,19 +1260,6 @@
               }
             },
             {
-              "type": "Microsoft.Web/connections",
-              "apiVersion": "2016-06-01",
-              "name": "[[variables('AzureMonitorLogsConnectionName')]",
-              "location": "[[parameters('location')]",
-              "properties": {
-                "displayName": "Azure Monitor Logs - Arcanna",
-                "parameterValueType": "Alternative",
-                "api": {
-                  "id": "[[variables('_connection-3')]"
-                }
-              }
-            },
-            {
               "type": "Microsoft.Logic/workflows",
               "apiVersion": "2019-05-01",
               "name": "[[parameters('PlaybookName')]",
@@ -1284,7 +1267,7 @@
               "tags": {
                 "LogicAppsCategory": "security",
                 "hidden-SentinelTemplateName": "[[parameters('PlaybookName')]",
-                "hidden-SentinelTemplateVersion": "1.2",
+                "hidden-SentinelTemplateVersion": "1.3",
                 "hidden-SentinelWorkspaceId": "[[variables('workspaceResourceId')]"
               },
               "identity": {
@@ -1401,24 +1384,19 @@
                           },
                           "actions": {
                             "Run_query_and_list_results": {
-                              "type": "ApiConnection",
+                              "type": "Http",
                               "inputs": {
-                                "host": {
-                                  "connection": {
-                                    "name": "@parameters('$connections')['azuremonitorlogs']['connectionId']"
-                                  }
+                                "method": "POST",
+                                "uri": "https://management.azure.com/subscriptions/@{parameters('WorkspaceSubscriptionId')}/resourceGroups/@{parameters('WorkspaceResourceGroup')}/providers/Microsoft.OperationalInsights/workspaces/@{parameters('WorkspaceName')}/api/query?api-version=2020-08-01",
+                                "headers": {
+                                  "Content-Type": "application/json"
                                 },
-                                "method": "post",
                                 "body": {
-                                  "query": "@{items('For_each_alert')?['properties']?['additionalData']?['Query']}\n| extend alert_fields = bag_keys(pack_all())",
-                                  "timerangetype": "3"
+                                  "query": "@{items('For_each_alert')?['properties']?['additionalData']?['Query']}\n| extend alert_fields = bag_keys(pack_all())\n| take 1\n| project record = tostring(pack_all())"
                                 },
-                                "path": "/queryDataV2",
-                                "queries": {
-                                  "subscriptions": "@parameters('WorkspaceSubscriptionId')",
-                                  "resourcegroups": "@parameters('WorkspaceResourceGroup')",
-                                  "resourcetype": "Log Analytics Workspace",
-                                  "resourcename": "@parameters('WorkspaceName')"
+                                "authentication": {
+                                  "type": "ManagedServiceIdentity",
+                                  "audience": "https://management.azure.com/"
                                 }
                               }
                             },
@@ -1426,7 +1404,7 @@
                               "type": "AppendToArrayVariable",
                               "inputs": {
                                 "name": "AlertRecords",
-                                "value": "@union(outputs('Compose_alert_metadata'), removeProperty(coalesce(first(coalesce(body('Run_query_and_list_results')?['value'], json('[]'))), json('{\"alert_fields\":0}')), 'alert_fields'))"
+                                "value": "@union(outputs('Compose_alert_metadata'), removeProperty(json(coalesce(body('Run_query_and_list_results')?['tables']?[0]?['rows']?[0]?[0], '{\"alert_fields\":[]}')), 'alert_fields'))"
                               },
                               "runAfter": {
                                 "Run_query_and_list_results": [
@@ -1438,7 +1416,7 @@
                             },
                             "Compose_merged_field_keys": {
                               "type": "Compose",
-                              "inputs": "@union(variables('FieldKeys'), json(string(coalesce(first(coalesce(body('Run_query_and_list_results')?['value'], json('[]')))?['alert_fields'], json('[]')))))",
+                              "inputs": "@union(variables('FieldKeys'), json(string(coalesce(json(coalesce(body('Run_query_and_list_results')?['tables']?[0]?['rows']?[0]?[0], '{\"alert_fields\":[]}'))?['alert_fields'], json('[]')))))",
                               "runAfter": {
                                 "Append_decoded_alert": [
                                   "Succeeded"
@@ -2190,16 +2168,6 @@
                           }
                         }
                       },
-                      "azuremonitorlogs": {
-                        "id": "[[variables('azureMonitorLogsManagedApiId')]",
-                        "connectionId": "[[resourceId('Microsoft.Web/connections', variables('AzureMonitorLogsConnectionName'))]",
-                        "connectionName": "[[variables('AzureMonitorLogsConnectionName')]",
-                        "connectionProperties": {
-                          "authentication": {
-                            "type": "ManagedServiceIdentity"
-                          }
-                        }
-                      },
                       "arcanna": {
                         "id": "[[resourceId('Microsoft.Web/customApis', parameters('ArcannaCustomConnectorName'))]",
                         "connectionId": "[[resourceId('Microsoft.Web/connections', variables('ArcannaConnectionName'))]",
@@ -2211,7 +2179,6 @@
               },
               "dependsOn": [
                 "[[resourceId('Microsoft.Web/connections', variables('ArcannaConnectionName'))]",
-                "[[resourceId('Microsoft.Web/connections', variables('AzureMonitorLogsConnectionName'))]",
                 "[[resourceId('Microsoft.Web/connections', variables('MicrosoftSentinelConnectionName'))]"
               ]
             },
@@ -2396,11 +2363,18 @@
             ],
             "releaseNotes": [
               {
+                "version": "1.3",
+                "title": "Decoded-event query without the Azure Monitor Logs connector",
+                "notes": [
+                  "Runs the decoded-event query through an HTTP action that authenticates with the playbook managed identity, instead of an Azure Monitor Logs API connection, which does not support managed identity. Triage now creates two API connections: Arcanna and Microsoft Sentinel."
+                ]
+              },
+              {
                 "version": "1.2",
                 "title": "Alert field lists, entity lists and agentic report",
                 "notes": [
                   "Changes the Arcanna event payload: raw_body now contains incident_id, alert_count, field_lists (one list per alert field across all alerts), entities, entity_lists (entity names grouped by kind) and incident (incident properties without Alerts and relatedEntities). Arcanna pipelines built on the 1.1 payload (raw_body.alerts) need updating.",
-                  "For alerts whose query decodes a compressed event (zlib_decompress_from_base64_string), re-runs the query through Azure Monitor Logs and adds the decoded fields to the field lists. Adds an azuremonitorlogs API connection using the playbook managed identity.",
+                  "For alerts whose query decodes a compressed event (zlib_decompress_from_base64_string), re-runs the query against the workspace and adds the decoded fields to the field lists.",
                   "When the Arcanna event has an agentic workflow, waits for it (up to about 10 minutes) and adds the agentic report to the incident as a comment."
                 ]
               },
@@ -2448,7 +2422,7 @@
         "[extensionResourceId(resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspace')), 'Microsoft.SecurityInsights/contentPackages', variables('_solutionId'))]"
       ],
       "properties": {
-        "description": "Arcanna-Sentinel-Feedback Playbook with template version 3.0.3",
+        "description": "Arcanna-Sentinel-Feedback Playbook with template version 3.0.4",
         "mainTemplate": {
           "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
           "contentVersion": "[variables('playbookVersion3')]",
@@ -2918,7 +2892,7 @@
       "apiVersion": "2023-04-01-preview",
       "location": "[parameters('workspace-location')]",
       "properties": {
-        "version": "3.0.3",
+        "version": "3.0.4",
         "kind": "Solution",
         "contentSchemaVersion": "3.0.0",
         "displayName": "Arcanna",
