@@ -1200,7 +1200,7 @@
               }
             },
             "ArcannaPipelineId": {
-              "type": "int",
+              "type": "string",
               "metadata": {
                 "description": "Arcanna pipeline that new incidents are sent to by default. You can change it later in the Logic App ArcannaPipelineId parameter, or make it dynamic in the Send Event step; the feedback playbook follows the pipeline recorded on each incident in the ArcannaPipeline:<id> tag."
               }
@@ -2145,7 +2145,7 @@
                 },
                 "parameters": {
                   "ArcannaPipelineId": {
-                    "value": "[[parameters('ArcannaPipelineId')]"
+                    "value": "[[int(parameters('ArcannaPipelineId'))]"
                   },
                   "WorkspaceSubscriptionId": {
                     "value": "[[subscription().subscriptionId]"
